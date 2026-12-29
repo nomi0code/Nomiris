@@ -819,46 +819,6 @@ function shopTab(t){TAB=t;menu()}
 function wear(t,n){S[slot(t)]=n?skin(t,n):BASE[slot(t)];save();menu()}
 function buy(t,n){if(S.coin<PRICE)return menu("Jeton yetmiyor.");S.coin-=PRICE;S.own.push(t+":"+n);wear(t,n)}
 
-const codeDocs=code=>FB.db.collection("codes").doc(code);
-async function redeem(){
-  loadUnlocks=async function(){
-  VER=new Set();
-  if(USER)try{(await cloud().collection("unlocks").get()).forEach(d=>{
-    String(d.data()?.item||"").split("+").forEach(it=>{if(it&&!it.startsWith("coin:"))VER.add(it)});
-  })}catch(e){NOTE="Aksesuarlar doğrulanamadı: "+e.code}
-  enforce();
-};
-  let raw=document.getElementById("gift")?.value.trim();
-  if(!raw)return menu("Bir kod gir.");
-  if(!FB||!USER)return menu("Kodu kullanmak için önce hesabına giriş yap.");
-  let candidates=raw==="RELEASE"?["RELEASE"]:[...new Set([raw,raw.toLowerCase(),raw.toUpperCase()])];
-  let snap=null,usedCode=raw;
-  try{
-    for(let c of candidates){
-      let d=await codeDocs(c).get();
-      if(d.exists){snap=d;usedCode=c;break}
-    }
-    if(!snap)return menu("Kod geçersiz.");
-    let unlockRef=cloud().collection("unlocks").doc(usedCode);
-    let already=await unlockRef.get();
-    if(already.exists)return menu("Bu kod zaten kullanıldı.");
-    let item=snap.data()?.item;
-    if(!item)return menu("Kod geçersiz.");
-    if(String(item).startsWith("coin:")){
-      let amt=Number(String(item).split(":")[1])||0;
-      await unlockRef.set({item});
-      S.coin=(S.coin||0)+amt;
-      save();
-      return menu(`+${amt} jeton eklendi.`);
-    }
-    await unlockRef.set({item});
-    for(const it of item.split("+")){VER.add(it);if(!S.own.includes(it))S.own.push(it)}
-    save();
-    return menu(item.split("+").join(" ve ")+" açıldı.");
-  }catch(e){
-    return menu("Kod doğrulanamadı: "+(e.code||e.message));
-  }
-}
 let VER=new Set();
 const forSale=k=>{let [t,n]=k.split(":");return !!SHOPS[t]?.[1].split(",").includes(n)||!SHOPS[t]};
 function enforce(){S.own=S.own.filter(k=>forSale(k)||VER.has(k));VER.forEach(k=>{if(!S.own.includes(k))S.own.push(k)});
