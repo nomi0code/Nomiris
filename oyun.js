@@ -853,5 +853,71 @@ document.getElementById("n1").value=S.name||"";document.getElementById("n2").val
 function saveNames(){let v=i=>document.getElementById(i).value.replace(/[<>]/g,"").trim().slice(0,16);S.name=v("n1");S.name2=v("n2");save();mainMenu()}
 const playerName=i=>String((NET?NET.cos?.[i]?.name:i==0?S.name:S.bot?"Bot":S.name2)||`Oyuncu ${i+1}`).slice(0,16);
 new MutationObserver(()=>{let w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),n;while((n=w.nextNode())){if(n.parentNode.nodeName=="SCRIPT")continue;let t=n.nodeValue.replace(/Oyuncu ([12])(?!\d)/g,(m,d)=>playerName(d-1));if(t!=n.nodeValue)n.nodeValue=t}}).observe(document.body,{childList:true,subtree:true});
+/* Sıra butonu ana menü ve mezar/deste penceresi açıkken gizlensin */
+document.head.insertAdjacentHTML("beforeend",`<style>
+body:has(#home:not(:empty)) button[onclick="nextStep()"],
+body:has(#home:not(:empty)) button[onclick="end()"],
+body:has(#view:not(:empty)) button[onclick="nextStep()"],
+body:has(#view:not(:empty)) button[onclick="end()"]{display:none!important}
+</style>`);
+
+/* Deste kurma: arama, filtre, sıralama, sayfalar */
+let DV={q:"",el:"",lv:"",sort:"ad",dir:1,page:0};
+const PER=12;
+const RANK={common:0,uncommon:1,rare:2,superrare:3,ultrarare:4};
+
+function deckGrid(){
+  const low=s=>String(s).toLocaleLowerCase("tr");
+  const byName=(a,b)=>a.k.localeCompare(b.k,"tr");
+  const val9={
+    ad:()=>0,
+    lv:x=>x.c.lv,
+    guc:x=>x.c.p,
+    el:x=>String(x.c.el),
+    nadir:x=>RANK[low(x.c.r).replace(/\s/g,"").replace(/ı/g,"i")]??0,
+    deste:x=>inDeck(x.k)
+  }[DV.sort];
+  let list=items().map((k,i)=>({k,i,c:DB.find(d=>d.n==base(k))})).filter(({c})=>c&&!banned(c)
+    &&low([c.n,c.el,c.k,c.t].join(" ")).includes(low(DV.q))
+    &&(!DV.el||String(c.el).includes(DV.el))
+    &&(DV.lv===""||Math.min(16,c.lv)==+DV.lv));
+  list.sort((a,b)=>{
+    let x=val9(a),y=val9(b),r=typeof x=="string"?x.localeCompare(y,"tr"):x-y;
+    return DV.sort=="ad"?byName(a,b)*DV.dir:r*DV.dir||byName(a,b);
+  });
+  let pages=Math.max(1,Math.ceil(list.length/PER));
+  DV.page=Math.max(0,Math.min(DV.page,pages-1));
+  document.getElementById("grid").innerHTML=list.slice(DV.page*PER,(DV.page+1)*PER).map(({k,i,c})=>{
+    let n=base(k);
+    return`<div>${card({...c,id:"d"+i,open:true,...look(k)},false,"")}<div>${inDeck(k)} / ${Math.min(3,have(k))}</div><div>${k==n?"":k.slice(n.length+3)}</div>${btn("−",`edit(${i},-1)`)}${btn("+",`edit(${i},1)`)}</div>`;
+  }).join("");
+  document.getElementById("pager").innerHTML=
+    btn("‹ Önceki","DV.page--;deckGrid()")+` Sayfa ${DV.page+1} / ${pages} (${list.length} kart) `+btn("Sonraki ›","DV.page++;deckGrid()");
+}
+
+builder=function(){
+  S.use??=[-1,-1];
+  let d=myDeck(),count={};
+  d.forEach(n=>count[n]=(count[n]||0)+1);
+  const opt=(v,t,c)=>`<option value="${v}" ${v===c?"selected":""}>${t}</option>`;
+  let elements=[...new Set(DB.flatMap(x=>String(x.el).split(/\s*,\s*/)))].filter(Boolean).sort();
+  $.innerHTML=`<h2>Deste kur: ${d.length}/20</h2>
+<p>${Object.entries(count).map(([n,q])=>n+" ×"+q).join(", ")||"Deste boş."}</p>
+<p>${decks().map((x,i)=>btn((i==(S.ed||0)?"✓ ":"")+"Deste "+(i+1),`S.ed=${i};save();builder()`)).join("")}${btn("Yeni deste","S.ed=decks().push([])-1;save();builder()")}</p>
+<p>
+<input id="find" placeholder="Ara: ad, element, tür, efekt" oninput="DV.q=this.value;DV.page=0;deckGrid()">
+<select onchange="DV.el=this.value;DV.page=0;deckGrid()">${opt("","Tüm elementler",DV.el)}${elements.map(e=>opt(e,e,DV.el)).join("")}</select>
+<select onchange="DV.lv=this.value;DV.page=0;deckGrid()">${opt("","Tüm leveller",DV.lv)}${[...Array(16).keys()].map(i=>opt(""+i,"Lvl "+i,DV.lv)).join("")}${opt("16","MAX",DV.lv)}</select>
+<select onchange="DV.sort=this.value;DV.page=0;deckGrid()">${[["ad","İsme göre"],["lv","Levele göre"],["guc","Güce göre"],["el","Elemente göre"],["nadir","Nadirliğe göre"],["deste","Destedekiler"]].map(([v,t])=>opt(v,t,DV.sort)).join("")}</select>
+${btn("⇅ Sırayı çevir","DV.dir*=-1;DV.page=0;deckGrid()")}
+</p>
+<p id="pager"></p>
+<div class="row" id="grid"></div>
+<p>${btn(`Oyunda kullanılan: ${useOf(0)<0?"başlangıç destesi":"Deste "+(useOf(0)+1)}`,"cycle(0)")}</p>
+<p>Aynı karttan en fazla 3. Özel deste 20 kart olunca, yeni oyunda kullanılır.</p>`
+  +btn("Başlangıç destesini kopyala","setDeck(START.map(d=>d.n))")+btn("Boşalt","setDeck([])")+btn("Yeni oyun başlat","start()")+btn("Geri","render()");
+  document.getElementById("find").value=DV.q;
+  deckGrid();
+};
 start();
 mainMenu();
