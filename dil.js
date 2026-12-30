@@ -1,3 +1,16 @@
+Object.assign(D,{
+"İsme göre":"Sort by name","Levele göre":"Sort by level","Güce göre":"Sort by power",
+"Elemente göre":"Sort by element","Nadirliğe göre":"Sort by rarity","Destedekiler":"In deck",
+"⇅ Sırayı çevir":"⇅ Reverse order","‹ Önceki":"‹ Previous","Sonraki ›":"Next ›",
+"Geri":"Back",
+"Aynı karttan en fazla 3. Özel deste 20 kart olunca, yeni oyunda kullanılır.":"Max 3 copies per card. A custom deck is used in new games once it has 20 cards."
+});
+R.push(
+[/^Sayfa (\d+) \/ (\d+) \((\d+) kart\)$/,"Page $1 / $2 ($3 cards)"],
+[/^Oyunda kullanılan: başlangıç destesi$/,"Used in game: starter deck"],
+[/^Oyunda kullanılan: Deste (\d+)$/,"Used in game: Deck $1"]
+);
+
 (()=>{
 let lang="tr";
 try{lang=localStorage.getItem("lang")||"tr"}catch(e){}
